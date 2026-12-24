@@ -43,12 +43,21 @@ h1{font-size:clamp(32px,5vw,52px);line-height:1.04;letter-spacing:-1.8px;margin:
 .chatlog{padding:14px;min-height:110px;max-height:230px;overflow:auto;font-size:14px}
 .bubble{padding:9px 12px;border-radius:12px;margin:7px 0;max-width:90%;background:#f1f0f8}.bubble.user{margin-left:auto;background:#e8e3ff}
 .chatform{display:flex;border-top:1px solid var(--line);padding:8px;gap:7px}.chatform input{min-width:0;flex:1;border:0;outline:0;padding:9px}
+.authShade{position:fixed;inset:0;background:#17152b88;display:flex;align-items:center;justify-content:center;padding:18px;z-index:20}
+.authCard{width:min(100%,430px);background:white;border-radius:22px;padding:24px;box-shadow:0 20px 70px #17152b33}
+.authCard h2{margin:0 0 6px}.authCard p{margin:0 0 18px}.authCard input{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:11px;font:inherit;margin:7px 0;outline-color:var(--purple)}
+.authActions{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.authNotice{min-height:22px;margin-top:12px;font-size:13px;color:#a33}.authClose{float:right;border:0;background:#f3f2f8;border-radius:10px;padding:7px 11px;cursor:pointer}
 footer{max-width:1120px;margin:auto;padding:0 22px 35px;color:var(--muted);font-size:13px}
 @media(max-width:760px){.hero{grid-template-columns:1fr}.grades{grid-template-columns:1fr}.content{grid-template-columns:1fr}.aiBox{position:static}.heroMain{padding:27px}.sectionHead{align-items:start;flex-direction:column}}
 </style>
 </head>
 <body>
-<header><div class="nav"><div class="logo">Русский <span>по полочкам</span></div><div class="navright"><button class="pill" onclick="showHome()">Главная</button><button class="pill primary" onclick="showSubscription()">ИИ-помощник</button></div></div></header>
+<header><div class="nav"><div class="logo">Русский <span>по полочкам</span></div><div class="navright"><button class="pill" onclick="showHome()">Главная</button><button class="pill primary" onclick="showSubscription()">ИИ-помощник</button><button class="pill" id="accountButton" onclick="openAuth()">Войти</button></div></div></header>
+<div id="authModal" class="authShade hidden" role="dialog" aria-modal="true" aria-labelledby="authTitle" onclick="if(event.target===this)closeAuth()">
+ <div class="authCard"><button class="authClose" onclick="closeAuth()" aria-label="Закрыть">✕</button><h2 id="authTitle">Вход в аккаунт</h2><p class="muted" id="authDescription">Войди или создай аккаунт, чтобы пользоваться личным кабинетом.</p>
+ <form id="authForm" onsubmit="submitAuth(event)"><input id="authEmail" type="email" autocomplete="email" maxlength="254" placeholder="Электронная почта" required><input id="authPassword" type="password" autocomplete="current-password" minlength="8" maxlength="128" placeholder="Пароль (от 8 символов)" required><div class="authActions"><button class="btn" id="authSubmit" type="submit">Войти</button><button class="pill" type="button" id="authSwitch" onclick="toggleAuthMode()">Создать аккаунт</button></div></form>
+ <div id="authNotice" class="authNotice" aria-live="polite"></div><button class="pill hidden" id="logoutButton" onclick="logout()">Выйти из аккаунта</button>
+ <p class="muted" style="font-size:11px;margin:12px 0 0">Тестовый этап: не используй пароль от других сайтов и не вводи важные личные данные.</p></div></div>
 <main class="wrap">
 <section id="home">
  <div class="hero" style="grid-template-columns:1fr">
@@ -117,6 +126,20 @@ let explanations={"Звуки и буквы": "<p>Русская речь сос
 document.getElementById("lessonBody").innerHTML=(expandedLessons[currentGrade]&&expandedLessons[currentGrade][currentTopic])||explanations[currentTopic]||`<p>Для темы «${escapeHtml(currentTopic)}» объяснение ещё готовится. Выбери другую тему из списка.</p>`;
 document.getElementById("lessonAI").classList.toggle("hidden",!localStorage.getItem("demoSub"));document.getElementById("lessonLocked").classList.toggle("hidden",!!localStorage.getItem("demoSub"));document.getElementById("chatlog").innerHTML='<div class="bubble">Привет! Напиши, что именно непонятно в этой теме.</div>'}
 function sendChat(){let input=document.getElementById("chatInput"),v=input.value.trim();if(!v)return;let log=document.getElementById("chatlog");log.innerHTML+=`<div class="bubble user">${escapeHtml(v)}</div><div class="bubble">Это макет чата: настоящий ИИ пока не подключён.</div>`;input.value="";log.scrollTop=log.scrollHeight}
+const API_BASE="https://russian-easy-api.sally8953777.workers.dev";
+let authMode="login";
+function openAuth(mode="login"){authMode=mode;document.getElementById("authModal").classList.remove("hidden");document.getElementById("authNotice").textContent="";updateAuthMode();}
+function closeAuth(){document.getElementById("authModal").classList.add("hidden");}
+function toggleAuthMode(){authMode=authMode==="login"?"register":"login";document.getElementById("authNotice").textContent="";updateAuthMode();}
+function updateAuthMode(){const account=authMode==="account",registering=authMode==="register";document.getElementById("authForm").classList.toggle("hidden",account);document.getElementById("logoutButton").classList.toggle("hidden",!account);document.getElementById("authTitle").textContent=account?"Мой аккаунт":registering?"Создание аккаунта":"Вход в аккаунт";document.getElementById("authDescription").textContent=account?"Ты вошёл в свой аккаунт.":registering?"Укажи почту и придумай отдельный пароль.":"Войди в свой аккаунт.";document.getElementById("authSubmit").textContent=registering?"Зарегистрироваться":"Войти";document.getElementById("authSwitch").textContent=registering?"У меня уже есть аккаунт":"Создать аккаунт";document.getElementById("authPassword").autocomplete=registering?"new-password":"current-password";}
+function setAuthMessage(message,isError=true){const el=document.getElementById("authNotice");el.textContent=message;el.style.color=isError?"#a33":"#28734f";}
+async function authRequest(path,body,token){const headers={"Content-Type":"application/json"};if(token)headers.Authorization="Bearer "+token;const response=await fetch(API_BASE+path,{method:body?"POST":"GET",headers,body:body?JSON.stringify(body):undefined});let data={};try{data=await response.json()}catch{}if(!response.ok)throw new Error(data.error||"Не удалось выполнить запрос");return data;}
+function saveLogin(data){sessionStorage.setItem("russianEasyToken",data.token);showAccount(data.user);closeAuth();}
+function showAccount(user){const b=document.getElementById("accountButton");b.textContent=user.email;b.onclick=()=>openAuth("account");}
+async function submitAuth(event){event.preventDefault();const email=document.getElementById("authEmail").value.trim();const password=document.getElementById("authPassword").value;const button=document.getElementById("authSubmit");button.disabled=true;setAuthMessage("Подключаемся…",false);try{const data=await authRequest(authMode==="register"?"/api/register":"/api/login",{email,password});saveLogin(data);}catch(error){setAuthMessage(error.message||"Ошибка подключения");}finally{button.disabled=false;}}
+async function restoreSession(){const token=sessionStorage.getItem("russianEasyToken");if(!token)return;try{const data=await authRequest("/api/me",null,token);showAccount(data.user);}catch{sessionStorage.removeItem("russianEasyToken");}}
+async function logout(){const token=sessionStorage.getItem("russianEasyToken");try{if(token)await authRequest("/api/logout",{},token);}catch{}sessionStorage.removeItem("russianEasyToken");const b=document.getElementById("accountButton");b.textContent="Войти";b.onclick=()=>openAuth();closeAuth();}
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+restoreSession();
 </script>
 </body></html>
